@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Shipwright",
+  "description": "AI SaaS workbench that analyzes GitHub POC repositories and generates cloud-ready production files, change reports, and web-grounded architecture diagrams.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
