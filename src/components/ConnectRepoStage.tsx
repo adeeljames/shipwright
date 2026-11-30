@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
+  ClipboardPaste,
   Eye,
   EyeOff,
   GitBranch,
@@ -90,12 +91,29 @@ export function ConnectRepoStage({
   const [showToken, setShowToken] = useState(false);
   const [scanStepIdx, setScanStepIdx] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [justFocused, setJustFocused] = useState(false);
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const showcaseRef = useRef<HTMLDivElement>(null);
+
+  const scrollAndFocusInput = () => {
+    inputRef.current?.focus({ preventScroll: true });
+    if (showcaseRef.current) {
+      showcaseRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
+    setJustFocused(true);
+    setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    }, 260);
+    setTimeout(() => setJustFocused(false), 1400);
+  };
 
   useEffect(() => {
-    if (focusTrigger > 0 && inputRef.current) {
-      inputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      inputRef.current.focus();
+    if (focusTrigger > 0) {
+      scrollAndFocusInput();
     }
   }, [focusTrigger]);
 
@@ -131,6 +149,28 @@ export function ConnectRepoStage({
     setRepoUrl(sampleUrl);
     if (!isLoading) {
       onAnalyze({ repoUrl: sampleUrl, branch: '', token: token.trim() });
+    }
+  };
+
+  const handlePasteButtonClick = async () => {
+    setPasteNotice(null);
+    inputRef.current?.focus({ preventScroll: true });
+    try {
+      if (!navigator.clipboard?.readText) {
+        setPasteNotice('Press Ctrl+V (or Cmd+V) in the field to paste.');
+        return;
+      }
+      const text = await navigator.clipboard.readText();
+      const cleaned = text.trim();
+      if (cleaned) {
+        setRepoUrl(cleaned);
+      } else {
+        setPasteNotice('Clipboard is empty. Copy a GitHub URL and try again.');
+      }
+    } catch {
+      setPasteNotice(
+        'Clipboard access blocked by browser — press Ctrl+V or Cmd+V directly in the input.'
+      );
     }
   };
 
@@ -240,7 +280,7 @@ export function ConnectRepoStage({
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => inputRef.current?.focus()}
+              onClick={scrollAndFocusInput}
               className="px-5 py-3 bg-[#0A0A0A] text-white text-[11px] font-mono font-medium uppercase tracking-[0.08em] rounded-[2px] hover:bg-[#2563EB] transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
             >
               <ArrowRight className="w-3.5 h-3.5" />
@@ -258,12 +298,16 @@ export function ConnectRepoStage({
         </div>
 
         {/* Focal Anchor: Cobalt Blue Pixel Matrix Container + Floating White Command Card */}
-        <div className="mt-10 sm:mt-12 cobalt-pixel-canvas p-5 sm:p-10 lg:p-14 rounded-[2px]">
+        <div
+          id="inspect-repo"
+          ref={showcaseRef}
+          className="mt-10 sm:mt-12 scroll-mt-24 cobalt-pixel-canvas p-5 sm:p-10 lg:p-14 rounded-[2px]"
+        >
           <form
             onSubmit={handleSubmit}
-            className="max-w-3xl mx-auto bg-white rounded-[6px] border border-white/80 shadow-2xl p-5 sm:p-7 space-y-5"
+            className="max-w-3xl mx-auto bg-white rounded-[6px] border border-white/80 shadow-2xl p-5 sm:p-7 space-y-4"
           >
-            <div className="flex items-center justify-between gap-4 border-b border-[#F4F4F5] pb-3.5">
+            <div className="flex items-center justify-between gap-4">
               <label
                 htmlFor="repo-url"
                 className="text-xs font-medium text-[#52525B]"
@@ -275,19 +319,63 @@ export function ConnectRepoStage({
               </span>
             </div>
 
-            <div>
+            <div className="flex items-stretch gap-2">
               <input
                 ref={inputRef}
                 id="repo-url"
+                name="repoUrl"
                 type="text"
+                inputMode="url"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={repoUrl}
-                onChange={(e) => setRepoUrl(e.target.value)}
+                onChange={(e) => {
+                  setPasteNotice(null);
+                  setRepoUrl(e.target.value);
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData?.getData('text');
+                  if (!pasted) return;
+                  const input = e.currentTarget;
+                  const start = input.selectionStart ?? 0;
+                  const end = input.selectionEnd ?? repoUrl.length;
+                  // Clean accidental surrounding whitespace/newlines cleanly
+                  const cleaned = pasted.replace(/[\r\n]+/g, '').trim();
+                  if (cleaned !== pasted) {
+                    e.preventDefault();
+                    const nextVal =
+                      repoUrl.slice(0, start) + cleaned + repoUrl.slice(end);
+                    setRepoUrl(nextVal);
+                  }
+                  setPasteNotice(null);
+                }}
                 placeholder="https://github.com/owner/repository"
                 disabled={isLoading}
-                className="w-full py-2 text-base sm:text-lg text-[#0A0A0A] placeholder-[#A1A1AA] bg-transparent border-0 focus:outline-none font-mono"
+                className={`flex-1 min-w-0 px-4 py-3 text-sm sm:text-base text-[#0A0A0A] placeholder-[#A1A1AA] bg-[#FAFAFA] border rounded-[2px] focus:bg-white focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 font-mono transition-all ${
+                  justFocused
+                    ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25 bg-white'
+                    : 'border-[#D4D4D8]'
+                }`}
                 required
               />
+              <button
+                type="button"
+                onClick={handlePasteButtonClick}
+                title="Paste URL from clipboard"
+                className="px-3.5 py-3 border border-[#D4D4D8] bg-white hover:border-[#0A0A0A] text-xs font-mono text-[#0A0A0A] rounded-[2px] flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              >
+                <ClipboardPaste className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span className="hidden sm:inline">Paste</span>
+              </button>
             </div>
+
+            {pasteNotice && (
+              <p className="text-[11px] font-mono text-[#52525B]">
+                {pasteNotice}
+              </p>
+            )}
 
             {showAdvanced && (
               <div className="pt-4 border-t border-[#EAEAEA] grid grid-cols-1 sm:grid-cols-2 gap-4">

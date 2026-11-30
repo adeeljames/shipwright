@@ -191,6 +191,7 @@ export default function App() {
     setScanError(null);
     setGenerateError(null);
     setActiveSection('connect');
+    setFocusTrigger((n) => n + 1);
   };
 
   const handleFocusConnect = () => {
