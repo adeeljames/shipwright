@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import type { ProductionBundle } from '../types/shipwright.ts';
 
 export type WorkbenchSection = 'connect' | 'files' | 'report' | 'architecture';
@@ -33,13 +34,13 @@ export function TopBar({
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#212A36] bg-[#090C10]/95 backdrop-blur-md shrink-0">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/75 backdrop-blur-xl shrink-0">
       <div className="h-14 px-4 sm:px-6 flex items-center justify-between gap-4 md:gap-8">
-        {/* Zone 1: Single-element wordmark */}
+        {/* Zone 1: Single-element colorful wordmark */}
         <button
           type="button"
           onClick={onReset}
-          className="text-lg font-bold tracking-tight text-[#F1F5F9] whitespace-nowrap shrink-0 hover:text-[#38BDF8] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38BDF8] rounded"
+          className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0 bg-gradient-to-r from-[#2563EB] via-[#7C3AED] to-[#0EA5E9] bg-clip-text text-transparent hover:opacity-85 transition-opacity cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2563EB] rounded"
         >
           Shipwright
         </button>
@@ -57,19 +58,21 @@ export function TopBar({
                 type="button"
                 disabled={!item.enabled}
                 onClick={() => onNavigate(item.id)}
-                className={`relative py-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
+                className={`relative py-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
                   !item.enabled
-                    ? 'text-[#475569] cursor-not-allowed'
+                    ? 'text-slate-300 cursor-not-allowed'
                     : isActive
-                      ? 'text-[#F1F5F9] cursor-pointer'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer'
+                      ? 'text-slate-900 cursor-pointer'
+                      : 'text-slate-500 hover:text-slate-900 cursor-pointer'
                 }`}
               >
                 {item.label}
                 {isActive && (
-                  <span
+                  <motion.span
+                    layoutId="topbar-active-underline"
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-[2px] bg-[#38BDF8]"
+                    className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-gradient-to-r from-[#2563EB] via-[#7C3AED] to-[#0EA5E9]"
                   />
                 )}
               </button>
@@ -84,7 +87,7 @@ export function TopBar({
               type="button"
               onClick={onDownloadZip}
               disabled={isExportingZip}
-              className="px-4 py-2 text-xs font-semibold bg-[#38BDF8] text-[#090C10] rounded-md hover:bg-[#7DD3FC] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-[#F1F5F9]"
+              className="px-4 py-2 text-xs font-semibold bg-gradient-to-r from-[#2563EB] to-[#0EA5E9] text-white rounded-2xl hover:brightness-105 transition-all whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 shadow-md shadow-blue-500/20 focus-visible:outline-2 focus-visible:outline-[#2563EB]"
             >
               {isExportingZip ? 'Packaging ZIP...' : 'Download ZIP'}
             </button>
@@ -92,7 +95,7 @@ export function TopBar({
             <button
               type="button"
               onClick={onReset}
-              className="px-4 py-2 text-xs font-medium text-[#F1F5F9] bg-[#161D27] border border-[#212A36] rounded-md hover:border-[#334155] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+              className="px-4 py-2 text-xs font-medium text-slate-700 bg-white/80 border border-slate-200 rounded-2xl hover:bg-white hover:border-slate-300 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs focus-visible:outline-2 focus-visible:outline-[#2563EB]"
             >
               {hasRepo ? 'New Repository' : 'Connect GitHub'}
             </button>
@@ -104,7 +107,7 @@ export function TopBar({
       {bundle && (
         <nav
           aria-label="Mobile workbench sections"
-          className="md:hidden flex items-center gap-1 px-3 py-1.5 border-t border-[#212A36] bg-[#0F141B] overflow-x-auto"
+          className="md:hidden flex items-center gap-1.5 px-3 py-2 border-t border-slate-200/70 bg-white/75 overflow-x-auto"
         >
           {navItems.map((item) => {
             const isActive = activeSection === item.id;
@@ -114,10 +117,10 @@ export function TopBar({
                 type="button"
                 disabled={!item.enabled}
                 onClick={() => onNavigate(item.id)}
-                className={`px-3 py-2 min-h-[40px] text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
+                className={`px-3.5 py-2 min-h-[40px] text-xs font-medium rounded-xl whitespace-nowrap shrink-0 transition-all ${
                   isActive
-                    ? 'bg-[#161D27] text-[#38BDF8]'
-                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
                 }`}
               >
                 {item.label}

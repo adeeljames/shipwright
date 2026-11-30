@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type {
   ArchitectureDiagram,
   ArchitectureNode,
@@ -410,66 +410,52 @@ function extractGroundingSources(response: unknown): GroundingSource[] {
 }
 
 function normalizeDiagramLayout(nodes: ArchitectureNode[]): ArchitectureNode[] {
-  const layerColumns: Record<string, number> = {
-    edge: 80,
-    compute: 360,
-    ai_ml: 640,
-    data: 640,
-    security_ops: 920,
-  };
+  const NODE_W = 224;
+  const NODE_H = 104;
+  const COL_GAP = 165;
+  const ROW_GAP = 72;
 
-  const layerBuckets: Record<string, ArchitectureNode[]> = {
-    edge: [],
-    compute: [],
-    ai_ml: [],
-    data: [],
-    security_ops: [],
-  };
+  // Group into 4 clean logical columns left-to-right:
+  // 0: edge, 1: compute, 2: ai_ml + data, 3: security_ops
+  const colOrder: Array<ArchitectureNode[]> = [[], [], [], []];
 
   for (const node of nodes) {
-    const key = layerBuckets[node.layer] ? node.layer : 'compute';
-    layerBuckets[key].push(node);
-  }
-
-  const positioned: ArchitectureNode[] = [];
-  for (const [layer, bucket] of Object.entries(layerBuckets)) {
-    bucket.forEach((node, idx) => {
-      const hasValidCoords =
-        typeof node.x === 'number' &&
-        typeof node.y === 'number' &&
-        node.x >= 40 &&
-        node.x <= 1100 &&
-        node.y >= 40 &&
-        node.y <= 620;
-
-      if (hasValidCoords) {
-        positioned.push(node);
-      } else {
-        const baseX = layerColumns[layer] ?? 360;
-        const yOffset =
-          layer === 'data' && layerBuckets.ai_ml.length > 0
-            ? 280 + idx * 145
-            : 80 + idx * 155;
-        positioned.push({
-          ...node,
-          x: baseX,
-          y: yOffset,
-        });
-      }
-    });
-  }
-
-  const finalNodes = positioned.map((n) => ({ ...n }));
-  for (let i = 0; i < finalNodes.length; i++) {
-    for (let j = i + 1; j < finalNodes.length; j++) {
-      const dx = Math.abs(finalNodes[i].x - finalNodes[j].x);
-      const dy = Math.abs(finalNodes[i].y - finalNodes[j].y);
-      if (dx < 230 && dy < 125) {
-        finalNodes[j].y += 140 - dy;
-      }
+    if (node.layer === 'edge') {
+      colOrder[0].push(node);
+    } else if (node.layer === 'compute') {
+      colOrder[1].push(node);
+    } else if (node.layer === 'ai_ml') {
+      colOrder[2].unshift(node);
+    } else if (node.layer === 'data') {
+      colOrder[2].push(node);
+    } else {
+      colOrder[3].push(node);
     }
   }
-  return finalNodes;
+
+  // Compact out any empty columns so diagram stays tight and balanced
+  const activeCols = colOrder.filter((col) => col.length > 0);
+  const maxRows = Math.max(1, ...activeCols.map((c) => c.length));
+  const totalHeight = maxRows * NODE_H + (maxRows - 1) * ROW_GAP;
+
+  const positioned: ArchitectureNode[] = [];
+  activeCols.forEach((colNodes, colIdx) => {
+    const colHeight =
+      colNodes.length * NODE_H + (colNodes.length - 1) * ROW_GAP;
+    const startY = 60 + Math.round((totalHeight - colHeight) / 2);
+    const x = 60 + colIdx * (NODE_W + COL_GAP);
+
+    colNodes.forEach((node, rowIdx) => {
+      const y = startY + rowIdx * (NODE_H + ROW_GAP);
+      positioned.push({
+        ...node,
+        x,
+        y,
+      });
+    });
+  });
+
+  return positioned;
 }
 
 const app = express();
@@ -631,6 +617,7 @@ Identify archetype, frameworks, runtime, package manager, entry points, exposed 
           },
         ],
         config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
             'You are a principal cloud architect inspecting a GitHub POC codebase. Be concise and cite actual filenames and dependencies observed.',
           responseMimeType: 'application/json',
@@ -749,6 +736,7 @@ app.post('/api/production/generate', async (req, res) => {
             model: GEMINI_MODEL,
             contents: searchPrompt,
             config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               tools: [{ googleSearch: {} }],
             },
           }),
@@ -807,6 +795,7 @@ Return JSON with "files", "report", and "architecture":
         model: GEMINI_MODEL,
         contents: synthesisPrompt,
         config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
             'You are a staff DevOps & cloud architect. Output valid JSON strictly conforming to the schema. Every generated file must be complete and production-ready with zero TODO placeholders.',
           responseMimeType: 'application/json',
