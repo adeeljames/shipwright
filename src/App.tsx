@@ -7,7 +7,6 @@ import { ClassifyProjectStage } from './components/ClassifyProjectStage.tsx';
 import { CodeViewerPanel } from './components/CodeViewerPanel.tsx';
 import { ConnectRepoStage } from './components/ConnectRepoStage.tsx';
 import { TopBar, type WorkbenchSection } from './components/TopBar.tsx';
-import { WorkflowSidebar } from './components/WorkflowSidebar.tsx';
 import type {
   DetectionAnalysis,
   ProductionBundle,
@@ -62,18 +61,17 @@ export default function App() {
   const [activeSection, setActiveSection] =
     useState<WorkbenchSection>('connect');
   const [repoUrlInput, setRepoUrlInput] = useState('');
+  const [focusTrigger, setFocusTrigger] = useState(0);
   const [repository, setRepository] = useState<RepositorySnapshot | null>(null);
   const [analysis, setAnalysis] = useState<DetectionAnalysis | null>(null);
   const [selectedProjectType, setSelectedProjectType] =
     useState<ProjectType | null>(null);
-  const [selectedCloud, setSelectedCloud] = useState<string | null>(null);
   const [bundle, setBundle] = useState<ProductionBundle | null>(null);
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generationPhase, setGenerationPhase] = useState('');
   const [generateError, setGenerateError] = useState<string | null>(null);
 
   const [isExportingZip, setIsExportingZip] = useState(false);
@@ -90,14 +88,6 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [inspectedOriginalFile]);
-
-  const currentStep: 1 | 2 | 3 | 4 = bundle
-    ? activeSection === 'connect'
-      ? 3
-      : 4
-    : repository && analysis
-      ? 3
-      : 1;
 
   const handleAnalyzeRepo = async (params: {
     repoUrl: string;
@@ -122,7 +112,6 @@ export default function App() {
       setRepository(data.repository);
       setAnalysis(data.analysis);
       setSelectedProjectType(data.analysis.detectedProjectType);
-      setSelectedCloud(null);
       setBundle(null);
       setActiveSection('connect');
     } catch (err) {
@@ -136,18 +125,8 @@ export default function App() {
 
   const handleGenerateForCloud = async (cloudPlatform: string) => {
     if (!repository || !analysis || !selectedProjectType) return;
-    setSelectedCloud(cloudPlatform);
     setIsGenerating(true);
     setGenerateError(null);
-    setGenerationPhase(
-      `Searching web best practices for ${selectedProjectType} on ${cloudPlatform}...`
-    );
-
-    const phaseTimer = setTimeout(() => {
-      setGenerationPhase(
-        'Synthesizing Dockerfiles, cloud manifests, change report & architecture graph...'
-      );
-    }, 2800);
 
     try {
       const response = await fetch('/api/production/generate', {
@@ -173,7 +152,6 @@ export default function App() {
           : 'Failed to generate production configuration.'
       );
     } finally {
-      clearTimeout(phaseTimer);
       setIsGenerating(false);
     }
   };
@@ -209,41 +187,21 @@ export default function App() {
     setRepository(null);
     setAnalysis(null);
     setSelectedProjectType(null);
-    setSelectedCloud(null);
     setBundle(null);
     setScanError(null);
     setGenerateError(null);
     setActiveSection('connect');
   };
 
-  const handleJumpToStep = (step: 1 | 2 | 3 | 4) => {
-    if (step === 1) {
-      handleReset();
-      return;
-    }
-    if ((step === 2 || step === 3) && repository && analysis) {
-      setActiveSection('connect');
-      return;
-    }
-    if (step === 4 && bundle) {
-      setActiveSection('files');
-    }
+  const handleFocusConnect = () => {
+    setActiveSection('connect');
+    setFocusTrigger((n) => n + 1);
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#F4F7FC] text-[#0F172A] overflow-x-hidden">
-      {/* Bright Colorful Pastel Prism Ambient Orbs */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none overflow-hidden z-0"
-      >
-        <div className="aurora-orb absolute -top-40 -left-24 w-[520px] h-[520px] rounded-full bg-sky-200/65 blur-[110px]" />
-        <div className="aurora-orb-delayed absolute top-[8%] -right-28 w-[500px] h-[500px] rounded-full bg-violet-200/60 blur-[110px]" />
-        <div className="aurora-orb absolute -bottom-44 left-[28%] w-[520px] h-[520px] rounded-full bg-teal-200/50 blur-[120px]" />
-        <div className="aurora-orb-delayed absolute bottom-[12%] right-[16%] w-[380px] h-[380px] rounded-full bg-rose-200/45 blur-[110px]" />
-      </div>
-
-      <div className="relative z-10 min-h-screen flex flex-col">
+    <div className="min-h-screen cobalt-outer-backdrop lg:px-10 lg:py-6 flex flex-col">
+      {/* Centered White Architectural Sheet (exact framing from reference screenshot) */}
+      <div className="flex-1 w-full max-w-[1260px] mx-auto bg-white lg:border lg:border-white/60 lg:shadow-2xl flex flex-col min-h-screen lg:min-h-[calc(100vh-3rem)]">
         <TopBar
           activeSection={activeSection}
           hasRepo={Boolean(repository)}
@@ -251,85 +209,74 @@ export default function App() {
           onNavigate={setActiveSection}
           onDownloadZip={handleDownloadZip}
           onReset={handleReset}
+          onFocusConnect={handleFocusConnect}
           isExportingZip={isExportingZip}
         />
 
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-          <WorkflowSidebar
-            currentStep={currentStep}
-            repository={repository}
-            analysis={analysis}
-            selectedProjectType={selectedProjectType}
-            selectedCloud={selectedCloud}
-            bundle={bundle}
-            onJumpToStep={handleJumpToStep}
-            onInspectOriginalFile={setInspectedOriginalFile}
-          />
+        <main className="flex-1 flex flex-col min-w-0">
+          {activeSection === 'connect' && !repository && (
+            <ConnectRepoStage
+              initialRepoUrl={repoUrlInput}
+              isLoading={isScanning}
+              error={scanError}
+              focusTrigger={focusTrigger}
+              onAnalyze={handleAnalyzeRepo}
+            />
+          )}
 
-          <main className="flex-1 min-w-0 overflow-y-auto flex flex-col">
-            {activeSection === 'connect' && !repository && (
-              <ConnectRepoStage
-                initialRepoUrl={repoUrlInput}
-                isLoading={isScanning}
-                error={scanError}
-                onAnalyze={handleAnalyzeRepo}
-              />
-            )}
+          {activeSection === 'connect' && repository && analysis && (
+            <ClassifyProjectStage
+              repository={repository}
+              analysis={analysis}
+              selectedProjectType={
+                selectedProjectType ?? analysis.detectedProjectType
+              }
+              onChangeProjectType={setSelectedProjectType}
+              onGenerateForCloud={handleGenerateForCloud}
+              onInspectOriginalFile={setInspectedOriginalFile}
+              isGenerating={isGenerating}
+              error={generateError}
+            />
+          )}
 
-            {activeSection === 'connect' && repository && analysis && (
-              <ClassifyProjectStage
-                repository={repository}
-                analysis={analysis}
-                selectedProjectType={
-                  selectedProjectType ?? analysis.detectedProjectType
-                }
-                onChangeProjectType={setSelectedProjectType}
-                onGenerateForCloud={handleGenerateForCloud}
-                isGenerating={isGenerating}
-                generationPhase={generationPhase}
-                error={generateError}
-              />
-            )}
+          {activeSection === 'files' && bundle && repository && (
+            <CodeViewerPanel
+              bundle={bundle}
+              originalFiles={repository.analyzedFiles}
+              onDownloadZip={handleDownloadZip}
+              isExportingZip={isExportingZip}
+            />
+          )}
 
-            {activeSection === 'files' && bundle && repository && (
-              <CodeViewerPanel
-                bundle={bundle}
-                originalFiles={repository.analyzedFiles}
-                onDownloadZip={handleDownloadZip}
-                isExportingZip={isExportingZip}
-              />
-            )}
+          {activeSection === 'report' && bundle && (
+            <ChangeReportPanel bundle={bundle} />
+          )}
 
-            {activeSection === 'report' && bundle && (
-              <ChangeReportPanel bundle={bundle} />
-            )}
-
-            {activeSection === 'architecture' && bundle && (
-              <ArchitectureCanvasPanel bundle={bundle} />
-            )}
-          </main>
-        </div>
+          {activeSection === 'architecture' && bundle && (
+            <ArchitectureCanvasPanel bundle={bundle} />
+          )}
+        </main>
       </div>
 
-      {/* Original POC File Inspector Frosted Modal */}
+      {/* Original POC File Inspector Modal */}
       {inspectedOriginalFile && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`Inspect ${inspectedOriginalFile.path}`}
-          className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setInspectedOriginalFile(null)}
         >
           <div
-            className="w-full max-w-4xl max-h-[85vh] glass-panel rounded-3xl flex flex-col overflow-hidden"
+            className="w-full max-w-4xl max-h-[85vh] bg-white border border-[#EAEAEA] shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 border-b border-slate-200/80 bg-white/80 flex items-center justify-between gap-4">
+            <div className="px-5 py-3.5 border-b border-[#EAEAEA] bg-[#FAFAFA] flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <div className="text-xs font-mono font-semibold text-slate-900 truncate">
+                <div className="text-xs font-mono font-semibold text-[#0A0A0A] truncate">
                   {inspectedOriginalFile.path}
                 </div>
-                <div className="text-[11px] text-slate-500 tabular-nums">
+                <div className="text-[11px] font-mono text-[#71717A] tabular-nums">
                   Original POC file ·{' '}
                   {(inspectedOriginalFile.size / 1024).toFixed(1)} KB
                 </div>
@@ -338,12 +285,12 @@ export default function App() {
                 type="button"
                 onClick={() => setInspectedOriginalFile(null)}
                 aria-label="Close file preview"
-                className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors"
+                className="p-1.5 text-[#71717A] hover:text-[#0A0A0A] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <pre className="flex-1 overflow-auto p-4 bg-[#0F172A] text-xs font-mono text-slate-100 leading-6">
+            <pre className="flex-1 overflow-auto p-4 bg-[#0A0A0C] text-xs font-mono text-zinc-100 leading-6">
               {inspectedOriginalFile.content}
             </pre>
           </div>

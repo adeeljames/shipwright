@@ -33,50 +33,43 @@ const LAYER_META: Record<
     label: string;
     color: string;
     softBg: string;
-    borderTint: string;
     icon: typeof Globe;
   }
 > = {
   edge: {
     label: 'Edge & Ingress',
     color: '#0284C7',
-    softBg: 'rgba(224, 242, 254, 0.90)',
-    borderTint: 'rgba(2, 132, 199, 0.32)',
+    softBg: '#F0F9FF',
     icon: Globe,
   },
   compute: {
     label: 'Compute & Runtime',
     color: '#2563EB',
-    softBg: 'rgba(219, 234, 254, 0.90)',
-    borderTint: 'rgba(37, 99, 235, 0.32)',
+    softBg: '#EFF6FF',
     icon: Server,
   },
   ai_ml: {
     label: 'AI / ML Layer',
     color: '#7C3AED',
-    softBg: 'rgba(237, 233, 254, 0.90)',
-    borderTint: 'rgba(124, 58, 237, 0.32)',
+    softBg: '#F5F3FF',
     icon: Bot,
   },
   data: {
     label: 'Data & Storage',
     color: '#059669',
-    softBg: 'rgba(209, 250, 229, 0.90)',
-    borderTint: 'rgba(5, 150, 105, 0.32)',
+    softBg: '#ECFDF5',
     icon: Database,
   },
   security_ops: {
     label: 'Security & Ops',
     color: '#D97706',
-    softBg: 'rgba(254, 243, 199, 0.90)',
-    borderTint: 'rgba(217, 119, 6, 0.32)',
+    softBg: '#FFFBEB',
     icon: Shield,
   },
 };
 
 function ensureCleanLayout(rawNodes: ArchitectureNode[]): ArchitectureNode[] {
   if (rawNodes.length === 0) return [];
-  // Verify minimum spacing; if any pair is too close, re-flow into clean 4-column grid
   let hasOverlap = false;
   for (let i = 0; i < rawNodes.length; i++) {
     for (let j = i + 1; j < rawNodes.length; j++) {
@@ -168,7 +161,6 @@ function computeRoutedEdges(
       sy = fromCenterY;
       ey = toCenterY;
 
-      // Check if an intermediate node sits in the direct path horizontally
       const spansMultipleCols = Math.abs(dx) > NODE_WIDTH + 220;
       const blockedByIntermediate =
         spansMultipleCols &&
@@ -228,7 +220,6 @@ function computeRoutedEdges(
       c2y = dy >= 0 ? ey - offset : ey + offset;
     }
 
-    // Exact cubic Bezier midpoint at t = 0.5
     const midX = 0.125 * sx + 0.375 * c1x + 0.375 * c2x + 0.125 * ex;
     const midY = 0.125 * sy + 0.375 * c1y + 0.375 * c2y + 0.125 * ey;
     const text = edge.protocol || edge.label;
@@ -244,7 +235,6 @@ function computeRoutedEdges(
     });
   }
 
-  // De-conflict label positions against all nodes and previously placed labels
   const placedLabels: Array<{ x: number; y: number; w: number; h: number }> = [];
   const LABEL_H = 22;
 
@@ -262,7 +252,7 @@ function computeRoutedEdges(
     Math.abs(ay - by) < (ah + bh) / 2 + 6;
 
   return rawRouted.map((item) => {
-    let lx = item.labelX;
+    const lx = item.labelX;
     let ly = item.labelY;
 
     const shifts = [0, -26, 26, -52, 52, -78, 78];
@@ -281,7 +271,16 @@ function computeRoutedEdges(
         )
       );
       const hitsLabel = placedLabels.some((pl) =>
-        overlapsRect(lx, candidateY, item.labelWidth, LABEL_H, pl.x, pl.y, pl.w, pl.h)
+        overlapsRect(
+          lx,
+          candidateY,
+          item.labelWidth,
+          LABEL_H,
+          pl.x,
+          pl.y,
+          pl.w,
+          pl.h
+        )
       );
       if (!hitsNode && !hitsLabel) {
         ly = candidateY;
@@ -461,11 +460,11 @@ export function ArchitectureCanvasPanel({
         const meta = LAYER_META[node.layer] ?? LAYER_META.compute;
         return `
           <g transform="translate(${node.x}, ${node.y})">
-            <rect width="${NODE_WIDTH}" height="${NODE_HEIGHT}" rx="16" fill="#FFFFFF" stroke="${meta.color}" stroke-opacity="0.45" stroke-width="1.5" />
+            <rect width="${NODE_WIDTH}" height="${NODE_HEIGHT}" rx="4" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5" />
             <text x="14" y="24" fill="${meta.color}" font-family="sans-serif" font-size="10" font-weight="700">${escapeXml(meta.label)}</text>
-            <text x="14" y="48" fill="#0F172A" font-family="sans-serif" font-size="13" font-weight="700">${escapeXml(node.label)}</text>
-            <text x="14" y="68" fill="#475569" font-family="monospace" font-size="11">${escapeXml(node.service)}</text>
-            <text x="14" y="86" fill="#64748B" font-family="sans-serif" font-size="10">${escapeXml(node.tier)}</text>
+            <text x="14" y="48" fill="#0A0A0A" font-family="sans-serif" font-size="13" font-weight="700">${escapeXml(node.label)}</text>
+            <text x="14" y="68" fill="#52525B" font-family="monospace" font-size="11">${escapeXml(node.service)}</text>
+            <text x="14" y="86" fill="#71717A" font-family="sans-serif" font-size="10">${escapeXml(node.tier)}</text>
           </g>
         `;
       })
@@ -475,8 +474,8 @@ export function ArchitectureCanvasPanel({
       .map(
         (re) => `
           <g transform="translate(${re.labelX}, ${re.labelY})">
-            <rect x="${-re.labelWidth / 2}" y="-11" width="${re.labelWidth}" height="22" rx="8" fill="#FFFFFF" stroke="#CBD5E1" />
-            <text text-anchor="middle" dy="3.5" fill="#334155" font-family="monospace" font-size="10">${escapeXml(re.text)}</text>
+            <rect x="${-re.labelWidth / 2}" y="-11" width="${re.labelWidth}" height="22" rx="2" fill="#FFFFFF" stroke="#E5E7EB" />
+            <text text-anchor="middle" dy="3.5" fill="#0A0A0A" font-family="monospace" font-size="10">${escapeXml(re.text)}</text>
           </g>
         `
       )
@@ -484,7 +483,7 @@ export function ArchitectureCanvasPanel({
 
     const svgDoc = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" width="${width}" height="${height}">
-  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#F4F7FC" />
+  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#FAFAFA" />
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
@@ -505,31 +504,31 @@ export function ArchitectureCanvasPanel({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex flex-col flex-1 min-h-0 bg-white">
       {/* Header Toolbar */}
-      <div className="px-4 sm:px-6 py-4 border-b border-slate-200/80 bg-white/70 backdrop-blur-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="px-5 sm:px-8 py-5 border-b border-[#EAEAEA] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900">
+          <h2 className="font-editorial text-xl sm:text-2xl font-normal text-[#0A0A0A]">
             {architecture.title}
           </h2>
-          <p className="text-xs text-slate-600 mt-0.5 max-w-2xl leading-relaxed">
+          <p className="text-xs text-[#52525B] mt-1 max-w-2xl leading-relaxed">
             {architecture.summary}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center bg-white border border-slate-200 rounded-2xl shadow-xs">
+          <div className="flex items-center bg-[#FAFAFA] border border-[#E5E7EB] rounded-[2px]">
             <button
               type="button"
               onClick={() =>
                 setZoom((z) => Math.max(0.3, Number((z - 0.1).toFixed(2))))
               }
               aria-label="Zoom out"
-              className="p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="p-2 text-[#52525B] hover:text-[#0A0A0A] cursor-pointer"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span className="px-2 text-xs font-mono text-slate-700 tabular-nums">
+            <span className="px-2 text-xs font-mono text-[#0A0A0A] tabular-nums">
               {Math.round(zoom * 100)}%
             </span>
             <button
@@ -538,7 +537,7 @@ export function ArchitectureCanvasPanel({
                 setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(2))))
               }
               aria-label="Zoom in"
-              className="p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="p-2 text-[#52525B] hover:text-[#0A0A0A] cursor-pointer"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
@@ -547,7 +546,7 @@ export function ArchitectureCanvasPanel({
           <button
             type="button"
             onClick={() => fitNodesToViewport(nodes)}
-            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-2xl text-slate-700 hover:text-slate-900 hover:border-slate-300 flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all shadow-xs"
+            className="px-3 py-2 text-xs font-medium bg-white border border-[#E5E7EB] rounded-[2px] text-[#0A0A0A] hover:border-[#0A0A0A] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span>Fit All Nodes</span>
@@ -556,7 +555,7 @@ export function ArchitectureCanvasPanel({
           <button
             type="button"
             onClick={handleResetLayout}
-            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-2xl text-slate-700 hover:text-slate-900 hover:border-slate-300 flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all shadow-xs"
+            className="px-3 py-2 text-xs font-medium bg-white border border-[#E5E7EB] rounded-[2px] text-[#0A0A0A] hover:border-[#0A0A0A] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>
@@ -565,7 +564,7 @@ export function ArchitectureCanvasPanel({
           <button
             type="button"
             onClick={handleExportSvg}
-            className="px-3.5 py-2 text-xs font-semibold bg-gradient-to-r from-[#2563EB] to-[#0EA5E9] text-white rounded-2xl hover:brightness-105 flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all shadow-md shadow-blue-500/20"
+            className="px-3.5 py-2 text-[11px] font-mono uppercase tracking-[0.06em] bg-[#0A0A0A] text-white rounded-[2px] hover:bg-[#2563EB] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export SVG</span>
@@ -574,28 +573,18 @@ export function ArchitectureCanvasPanel({
       </div>
 
       {/* Mobile/Tablet Quick Node Switcher (< xl) */}
-      <div className="xl:hidden px-4 py-2 border-b border-slate-200/80 bg-white/70 flex items-center gap-1.5 overflow-x-auto">
+      <div className="xl:hidden px-5 py-2.5 border-b border-[#EAEAEA] bg-[#FAFAFA] flex items-center gap-2 overflow-x-auto">
         {nodes.map((node) => {
           const isSelected = selectedNode?.id === node.id;
-          const meta = LAYER_META[node.layer] ?? LAYER_META.compute;
           return (
             <button
               key={node.id}
               type="button"
               onClick={() => setSelectedNodeId(node.id)}
-              style={
+              className={`px-3 py-1.5 rounded-[2px] text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
                 isSelected
-                  ? {
-                      borderColor: meta.color,
-                      backgroundColor: meta.softBg,
-                      color: '#0F172A',
-                    }
-                  : undefined
-              }
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 border transition-all ${
-                isSelected
-                  ? 'shadow-xs'
-                  : 'bg-white/75 border-slate-200 text-slate-600'
+                  ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]'
+                  : 'bg-white border-[#E5E7EB] text-[#52525B]'
               }`}
             >
               {node.label}
@@ -634,14 +623,14 @@ export function ArchitectureCanvasPanel({
               );
             }
           }}
-          className="xl:col-span-8 2xl:col-span-9 relative overflow-hidden workbench-grid-bg min-h-[460px] sm:min-h-[560px] select-none touch-none cursor-grab active:cursor-grabbing"
+          className="xl:col-span-8 2xl:col-span-9 relative overflow-hidden workbench-grid-bg min-h-[480px] sm:min-h-[580px] select-none touch-none cursor-grab active:cursor-grabbing"
         >
           {/* Layer Legend */}
-          <div className="absolute top-3 left-3 right-3 sm:right-auto z-30 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3.5 py-2 rounded-2xl glass-panel text-[11px] font-medium text-slate-700 pointer-events-none">
+          <div className="absolute top-3 left-3 right-3 sm:right-auto z-30 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3.5 py-2 rounded-[2px] bg-white border border-[#EAEAEA] text-[11px] font-medium text-[#52525B] pointer-events-none">
             {(Object.keys(LAYER_META) as ArchitectureLayer[]).map((layer) => (
               <span key={layer} className="flex items-center gap-1.5">
                 <span
-                  className="w-2.5 h-2.5 rounded-full"
+                  className="w-2 h-2 rounded-[1px]"
                   style={{ backgroundColor: LAYER_META[layer].color }}
                 />
                 <span>{LAYER_META[layer].label}</span>
@@ -658,7 +647,7 @@ export function ArchitectureCanvasPanel({
             }}
             className="absolute inset-0"
           >
-            {/* Layer 1 (z-0): SVG Edge Paths with Smooth Animated Connection Flows */}
+            {/* Layer 1 (z-0): SVG Edge Paths */}
             <svg
               data-canvas-bg="true"
               className="overflow-visible pointer-events-none relative z-0"
@@ -666,16 +655,6 @@ export function ArchitectureCanvasPanel({
               height="1200"
             >
               <defs>
-                <linearGradient
-                  id="shipwright-edge-grad"
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="0%"
-                >
-                  <stop offset="0%" stopColor="#2563EB" />
-                  <stop offset="100%" stopColor="#7C3AED" />
-                </linearGradient>
                 <marker
                   id="shipwright-arrow"
                   viewBox="0 0 10 10"
@@ -696,7 +675,7 @@ export function ArchitectureCanvasPanel({
                   markerHeight="6"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8" />
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#71717A" />
                 </marker>
               </defs>
 
@@ -710,12 +689,8 @@ export function ArchitectureCanvasPanel({
                     <path
                       d={re.d}
                       fill="none"
-                      stroke={
-                        isHighlighted
-                          ? 'url(#shipwright-edge-grad)'
-                          : 'rgba(100, 116, 139, 0.35)'
-                      }
-                      strokeWidth={isHighlighted ? 2.5 : 1.75}
+                      stroke={isHighlighted ? '#2563EB' : '#D4D4D8'}
+                      strokeWidth={isHighlighted ? 2.25 : 1.5}
                       markerEnd={
                         isHighlighted
                           ? 'url(#shipwright-arrow)'
@@ -725,9 +700,9 @@ export function ArchitectureCanvasPanel({
                     <path
                       d={re.d}
                       fill="none"
-                      stroke={isHighlighted ? '#0EA5E9' : '#7C3AED'}
-                      strokeOpacity={isHighlighted ? 0.9 : 0.4}
-                      strokeWidth={isHighlighted ? 2.5 : 1.75}
+                      stroke={isHighlighted ? '#60A5FA' : '#94A3B8'}
+                      strokeOpacity={isHighlighted ? 0.9 : 0.45}
+                      strokeWidth={isHighlighted ? 2.25 : 1.5}
                       className={
                         isHighlighted
                           ? 'edge-flow-stream-active'
@@ -739,7 +714,7 @@ export function ArchitectureCanvasPanel({
               })}
             </svg>
 
-            {/* Layer 2 (z-10): Interactive Bubble-Glass Service Nodes */}
+            {/* Layer 2 (z-10): Crisp Architectural Service Nodes */}
             {nodes.map((node) => {
               const meta = LAYER_META[node.layer] ?? LAYER_META.compute;
               const Icon = meta.icon;
@@ -775,36 +750,31 @@ export function ArchitectureCanvasPanel({
                     transform: `translate(${node.x}px, ${node.y}px)`,
                     width: `${NODE_WIDTH}px`,
                     minHeight: `${NODE_HEIGHT}px`,
-                    background: isSelected ? meta.softBg : 'rgba(255, 255, 255, 0.88)',
-                    borderColor: isSelected ? meta.color : meta.borderTint,
-                    boxShadow: isSelected
-                      ? `0 16px 34px -12px ${meta.color}45, inset 0 1px 0 rgba(255,255,255,0.95)`
-                      : '0 10px 26px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255,255,255,0.95)',
+                    backgroundColor: isSelected ? meta.softBg : '#FFFFFF',
+                    borderColor: isSelected ? '#0A0A0A' : '#E5E7EB',
                   }}
-                  className="absolute top-0 left-0 z-10 rounded-2xl p-3.5 border-[1.5px] backdrop-blur-xl transition-colors cursor-move select-none touch-none"
+                  className="absolute top-0 left-0 z-10 rounded-[4px] p-3.5 border shadow-sm transition-colors cursor-move select-none touch-none"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Icon
-                        className="w-3.5 h-3.5 shrink-0"
-                        style={{ color: meta.color }}
-                      />
-                      <span
-                        className="text-[10px] font-bold truncate"
-                        style={{ color: meta.color }}
-                      >
-                        {meta.label}
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+                    <Icon
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: meta.color }}
+                    />
+                    <span
+                      className="text-[10px] font-mono uppercase tracking-[0.04em] font-semibold truncate"
+                      style={{ color: meta.color }}
+                    >
+                      {meta.label}
+                    </span>
                   </div>
 
-                  <div className="text-[13px] font-bold text-slate-900 leading-snug truncate">
+                  <div className="text-[13px] font-semibold text-[#0A0A0A] leading-snug truncate">
                     {node.label}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-600 truncate mt-0.5">
+                  <div className="text-[11px] font-mono text-[#52525B] truncate mt-0.5">
                     {node.service}
                   </div>
-                  <div className="text-[10px] text-slate-500 truncate mt-1">
+                  <div className="text-[10px] text-[#71717A] truncate mt-1">
                     {node.tier}
                   </div>
                 </div>
@@ -823,10 +793,10 @@ export function ArchitectureCanvasPanel({
                     transform: `translate(${re.labelX}px, ${re.labelY}px) translate(-50%, -50%)`,
                     maxWidth: `${re.labelWidth}px`,
                   }}
-                  className={`absolute top-0 left-0 z-20 pointer-events-none px-2.5 py-1 rounded-lg text-[10px] font-mono font-medium truncate border shadow-xs backdrop-blur-md transition-colors ${
+                  className={`absolute top-0 left-0 z-20 pointer-events-none px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-medium truncate border transition-colors ${
                     isHighlighted
-                      ? 'bg-blue-600 text-white border-blue-500'
-                      : 'bg-white/92 text-slate-700 border-slate-200/90'
+                      ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]'
+                      : 'bg-white text-[#3F3F46] border-[#E5E7EB]'
                   }`}
                 >
                   {re.text}
@@ -835,19 +805,19 @@ export function ArchitectureCanvasPanel({
             })}
           </div>
 
-          <div className="hidden sm:block absolute bottom-3 left-3 z-30 px-3.5 py-1.5 rounded-2xl glass-panel text-[11px] text-slate-600 pointer-events-none">
+          <div className="hidden sm:block absolute bottom-3 left-3 z-30 px-3 py-1.5 rounded-[2px] bg-white border border-[#EAEAEA] text-[11px] text-[#71717A] pointer-events-none">
             Drag nodes to rearrange · Drag background to pan · Click any node to
             inspect
           </div>
         </div>
 
         {/* Right Inspector & Grounded Sources */}
-        <aside className="xl:col-span-4 2xl:col-span-3 border-t xl:border-t-0 xl:border-l border-slate-200/80 bg-white/65 backdrop-blur-xl flex flex-col overflow-y-auto">
+        <aside className="xl:col-span-4 2xl:col-span-3 border-t xl:border-t-0 xl:border-l border-[#EAEAEA] bg-white flex flex-col overflow-y-auto">
           {selectedNode && (
-            <div className="p-5 border-b border-slate-200/75 space-y-4">
+            <div className="p-6 border-b border-[#EAEAEA] space-y-4">
               <div>
                 <div
-                  className="text-[11px] font-bold"
+                  className="text-[11px] font-mono uppercase tracking-[0.06em] font-semibold"
                   style={{
                     color:
                       LAYER_META[selectedNode.layer]?.color ?? '#2563EB',
@@ -856,34 +826,34 @@ export function ArchitectureCanvasPanel({
                   {LAYER_META[selectedNode.layer]?.label ?? 'Cloud Service'} ·{' '}
                   {cloudPlatform}
                 </div>
-                <h3 className="text-base font-bold text-slate-900 mt-1">
+                <h3 className="font-editorial text-xl font-normal text-[#0A0A0A] mt-1">
                   {selectedNode.label}
                 </h3>
-                <div className="text-xs font-mono text-slate-600 mt-0.5">
+                <div className="text-xs font-mono text-[#52525B] mt-0.5">
                   {selectedNode.service}
                 </div>
               </div>
 
               <div className="space-y-3 text-xs">
                 <div>
-                  <div className="text-slate-500 mb-1">Recommended Tier</div>
-                  <div className="text-slate-900 font-mono font-medium">
+                  <div className="text-[#71717A] mb-1">Recommended Tier</div>
+                  <div className="text-[#0A0A0A] font-mono font-medium">
                     {selectedNode.tier}
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-slate-500 mb-1">Architectural Role</div>
-                  <p className="text-slate-700 leading-relaxed">
+                  <div className="text-[#71717A] mb-1">Architectural Role</div>
+                  <p className="text-[#3F3F46] leading-relaxed">
                     {selectedNode.description}
                   </p>
                 </div>
 
                 <div>
-                  <div className="text-slate-500 mb-1">
+                  <div className="text-[#71717A] mb-1">
                     Security &amp; Network Boundary
                   </div>
-                  <p className="text-emerald-700 font-medium leading-relaxed">
+                  <p className="text-[#059669] font-medium leading-relaxed">
                     {selectedNode.securityNote}
                   </p>
                 </div>
@@ -892,11 +862,11 @@ export function ArchitectureCanvasPanel({
           )}
 
           {/* Web Search Grounding Citations */}
-          <div className="p-5 space-y-3 flex-1">
+          <div className="p-6 space-y-3 flex-1 bg-[#FAFAFA]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Activity className="w-3.5 h-3.5 text-blue-600" />
-                <h4 className="text-xs font-bold text-slate-900">
+                <Activity className="w-3.5 h-3.5 text-[#2563EB]" />
+                <h4 className="text-xs font-semibold text-[#0A0A0A]">
                   Web-Grounded Architecture Sources
                 </h4>
               </div>
@@ -904,7 +874,7 @@ export function ArchitectureCanvasPanel({
                 <button
                   type="button"
                   onClick={() => setShowResearch((prev) => !prev)}
-                  className="text-[11px] font-medium text-blue-600 hover:underline cursor-pointer"
+                  className="text-[11px] font-mono text-[#2563EB] hover:underline cursor-pointer"
                 >
                   {showResearch ? 'Hide Notes' : 'Read Notes'}
                 </button>
@@ -912,7 +882,7 @@ export function ArchitectureCanvasPanel({
             </div>
 
             {showResearch && architecture.researchSummary && (
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed max-h-56 overflow-y-auto whitespace-pre-wrap">
+              <div className="p-3.5 bg-white border border-[#EAEAEA] text-xs text-[#3F3F46] leading-relaxed max-h-56 overflow-y-auto whitespace-pre-wrap">
                 {architecture.researchSummary}
               </div>
             )}
@@ -925,15 +895,15 @@ export function ArchitectureCanvasPanel({
                       href={src.uri}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block p-3 rounded-2xl bg-white/80 border border-slate-200/90 hover:border-blue-400 hover:bg-white transition-all group shadow-2xs"
+                      className="block p-3 bg-white border border-[#EAEAEA] hover:border-[#0A0A0A] transition-colors group"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-semibold text-slate-800 group-hover:text-blue-700 line-clamp-2 leading-snug">
+                        <span className="text-xs font-medium text-[#0A0A0A] group-hover:text-[#2563EB] line-clamp-2 leading-snug">
                           {src.title}
                         </span>
-                        <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-blue-600 shrink-0 mt-0.5" />
+                        <ExternalLink className="w-3 h-3 text-[#71717A] group-hover:text-[#0A0A0A] shrink-0 mt-0.5" />
                       </div>
-                      <div className="text-[10px] font-mono text-slate-400 truncate mt-1">
+                      <div className="text-[10px] font-mono text-[#71717A] truncate mt-1">
                         {src.uri}
                       </div>
                     </a>
@@ -941,7 +911,7 @@ export function ArchitectureCanvasPanel({
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-[#52525B] leading-relaxed">
                 Architecture topology synthesized using {cloudPlatform}{' '}
                 reference patterns for {bundle.projectType} workloads.
               </p>

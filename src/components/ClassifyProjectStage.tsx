@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,6 +6,7 @@ import {
   Check,
   Cloud,
   Cpu,
+  FileCode2,
   Globe,
   Loader2,
   Server,
@@ -16,6 +16,7 @@ import type {
   CloudPlatform,
   DetectionAnalysis,
   ProjectType,
+  RepoFileContent,
   RepositorySnapshot,
 } from '../types/shipwright.ts';
 
@@ -25,39 +26,31 @@ interface ClassifyProjectStageProps {
   selectedProjectType: ProjectType;
   onChangeProjectType: (type: ProjectType) => void;
   onGenerateForCloud: (cloudPlatform: string) => void;
+  onInspectOriginalFile: (file: RepoFileContent) => void;
   isGenerating: boolean;
-  generationPhase: string;
   error: string | null;
 }
 
 const PROJECT_TYPES: Array<{
   type: ProjectType;
   icon: typeof Bot;
-  accent: string;
-  softBg: string;
   description: string;
 }> = [
   {
     type: 'AI Agent',
     icon: Bot,
-    accent: '#7C3AED',
-    softBg: 'rgba(237, 233, 254, 0.78)',
     description:
       'Autonomous workflows, tool-calling graphs, MCP servers, or LLM orchestration pipelines.',
   },
   {
     type: 'ML Model',
     icon: Cpu,
-    accent: '#0284C7',
-    softBg: 'rgba(224, 242, 254, 0.78)',
     description:
       'Model inference endpoints, training pipelines, GPU serving, or vector/embedding workers.',
   },
   {
     type: 'Website',
     icon: Globe,
-    accent: '#DB2777',
-    softBg: 'rgba(252, 231, 243, 0.78)',
     description:
       'Frontend SPAs, SSR web applications, SaaS portals, or full-stack web APIs.',
   },
@@ -66,48 +59,36 @@ const PROJECT_TYPES: Array<{
 const CLOUD_PLATFORMS: Array<{
   id: CloudPlatform;
   name: string;
-  accent: string;
-  softBg: string;
   subtitle: string;
   runtimeHint: string;
 }> = [
   {
     id: 'Google Cloud',
     name: 'Google Cloud',
-    accent: '#0284C7',
-    softBg: 'rgba(224, 242, 254, 0.72)',
     subtitle: 'Cloud Run · GKE · Artifact Registry · Cloud Build',
-    runtimeHint: 'Ideal for serverless containers, Vertex AI & Cloud SQL',
+    runtimeHint: 'Serverless containers, Vertex AI & Cloud SQL',
   },
   {
     id: 'Microsoft Azure',
     name: 'Microsoft Azure',
-    accent: '#2563EB',
-    softBg: 'rgba(219, 234, 254, 0.72)',
     subtitle: 'Container Apps · AKS · ACR · Azure OpenAI',
-    runtimeHint: 'Enterprise VNet isolation, Bicep IaC & Managed Identities',
+    runtimeHint: 'VNet isolation, Bicep IaC & Managed Identities',
   },
   {
     id: 'AWS Cloud',
     name: 'AWS Cloud',
-    accent: '#D97706',
-    softBg: 'rgba(254, 243, 199, 0.72)',
     subtitle: 'ECS Fargate · App Runner · EKS · ECR',
-    runtimeHint: 'Multi-AZ VPC, IAM OIDC & Bedrock / SageMaker ready',
+    runtimeHint: 'Multi-AZ VPC, IAM OIDC & Bedrock / SageMaker',
   },
   {
     id: 'Oracle Cloud',
     name: 'Oracle Cloud',
-    accent: '#E11D48',
-    softBg: 'rgba(255, 228, 230, 0.72)',
     subtitle: 'OCI Container Instances · OKE · OCIR',
-    runtimeHint: 'High-efficiency Ampere ARM / GPU compute & OCI Vault',
+    runtimeHint: 'Ampere ARM / GPU compute & OCI Vault',
   },
   {
     id: 'Other',
     name: 'Other / Custom',
-    accent: '#7C3AED',
-    softBg: 'rgba(237, 233, 254, 0.72)',
     subtitle: 'Fly.io · DigitalOcean · Cloudflare · Self-Hosted K8s',
     runtimeHint: 'Specify any custom cloud provider or container host',
   },
@@ -125,6 +106,7 @@ export function ClassifyProjectStage({
   selectedProjectType,
   onChangeProjectType,
   onGenerateForCloud,
+  onInspectOriginalFile,
   isGenerating,
   error,
 }: ClassifyProjectStageProps) {
@@ -133,6 +115,7 @@ export function ClassifyProjectStage({
   const [activeCloudClick, setActiveCloudClick] = useState<string | null>(null);
   const [genStepIdx, setGenStepIdx] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [showScannedFiles, setShowScannedFiles] = useState(false);
 
   useEffect(() => {
     if (!isGenerating) {
@@ -172,162 +155,200 @@ export function ClassifyProjectStage({
 
   if (isGenerating) {
     return (
-      <div className="flex-1 flex items-center justify-center px-4 py-12">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.18 }}
-          className="w-full max-w-xl glass-panel rounded-3xl p-6 sm:p-8 space-y-6"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center text-white shadow-md shadow-violet-500/20 shrink-0">
-                <Loader2 className="w-5 h-5 animate-spin" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-violet-700">
-                  Synthesizing Production Package
+      <div className="bg-white py-16 sm:py-24 px-5 sm:px-10">
+        <div className="max-w-2xl mx-auto">
+          <div className="cobalt-pixel-canvas p-6 sm:p-10 rounded-[4px]">
+            <div className="bg-white rounded-[4px] border border-[#EAEAEA] shadow-2xl p-6 sm:p-8 space-y-6">
+              <div className="flex items-start justify-between gap-4 border-b border-[#EAEAEA] pb-5">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 bg-[#0A0A0A] text-white rounded-[2px] flex items-center justify-center shrink-0">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#2563EB]">
+                      Synthesizing Production Package
+                    </div>
+                    <h2 className="font-editorial text-xl sm:text-2xl text-[#0A0A0A] truncate mt-0.5">
+                      {selectedProjectType} on {activeCloudClick}
+                    </h2>
+                  </div>
                 </div>
-                <h2 className="text-lg font-bold text-slate-900 truncate">
-                  {selectedProjectType} on {activeCloudClick}
-                </h2>
+                <span className="text-xs font-mono text-[#71717A] tabular-nums shrink-0 pt-1">
+                  {elapsedSec}s
+                </span>
+              </div>
+
+              <div className="divide-y divide-[#EAEAEA] border border-[#EAEAEA]">
+                {GEN_STEPS.map((label, idx) => {
+                  const done = idx < genStepIdx;
+                  const active = idx === genStepIdx;
+                  return (
+                    <div
+                      key={label}
+                      className={`px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${
+                        active
+                          ? 'bg-[#FAFAFA] text-[#0A0A0A]'
+                          : done
+                            ? 'bg-white text-[#52525B]'
+                            : 'bg-white text-[#A1A1AA]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-xs font-mono font-medium tabular-nums shrink-0">
+                          0{idx + 1}.
+                        </span>
+                        <span className="text-xs sm:text-sm">{label}</span>
+                      </div>
+                      {done ? (
+                        <Check className="w-4 h-4 text-[#059669] shrink-0" />
+                      ) : active ? (
+                        <Loader2 className="w-4 h-4 text-[#2563EB] animate-spin shrink-0" />
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="h-1 w-full bg-[#F4F4F5] overflow-hidden">
+                <div
+                  className="h-full bg-[#2563EB] transition-all duration-700"
+                  style={{
+                    width:
+                      genStepIdx === 0
+                        ? '36%'
+                        : genStepIdx === 1
+                          ? '72%'
+                          : '92%',
+                  }}
+                />
               </div>
             </div>
-            <span className="text-xs font-mono text-slate-500 tabular-nums shrink-0">
-              {elapsedSec}s
-            </span>
           </div>
-
-          <div className="space-y-2.5">
-            {GEN_STEPS.map((label, idx) => {
-              const done = idx < genStepIdx;
-              const active = idx === genStepIdx;
-              return (
-                <div
-                  key={label}
-                  className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-all ${
-                    active
-                      ? 'bg-violet-50/85 border-violet-200 text-slate-900'
-                      : done
-                        ? 'bg-emerald-50/80 border-emerald-200 text-slate-700'
-                        : 'bg-white/55 border-slate-200/70 text-slate-400'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xs font-mono font-semibold tabular-nums shrink-0">
-                      0{idx + 1}.
-                    </span>
-                    <span className="text-xs sm:text-sm font-medium">
-                      {label}
-                    </span>
-                  </div>
-                  {done ? (
-                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  ) : active ? (
-                    <Loader2 className="w-4 h-4 text-violet-600 animate-spin shrink-0" />
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
-            <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] via-[#2563EB] to-[#0EA5E9]"
-              initial={{ width: '16%' }}
-              animate={{
-                width:
-                  genStepIdx === 0 ? '36%' : genStepIdx === 1 ? '72%' : '92%',
-              }}
-              transition={{ duration: 0.7, ease: 'easeOut' }}
-            />
-          </div>
-        </motion.div>
+        </div>
       </div>
     );
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 lg:py-10 space-y-8 sm:space-y-10"
-    >
-      {/* Section 1: AI Repository Detection Report */}
-      <section aria-labelledby="detection-heading">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-4">
+    <div className="bg-white">
+      {/* Section 1: Repository Detection Report */}
+      <section
+        aria-labelledby="detection-heading"
+        className="px-5 sm:px-10 lg:px-14 py-10 sm:py-12 border-b border-[#EAEAEA]"
+      >
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div>
-            <p className="text-xs font-semibold text-blue-600 mb-1">
-              AI Repository Analysis
-            </p>
+            <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#2563EB] mb-2">
+              <span className="w-2 h-2 bg-[#2563EB] inline-block" />
+              <span>AI Repository Detection</span>
+            </div>
             <h1
               id="detection-heading"
-              className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900"
+              className="font-editorial text-2xl sm:text-4xl font-normal tracking-[-0.02em] text-[#0A0A0A]"
             >
               {analysis.detectedArchetype}
             </h1>
           </div>
-          <div className="text-xs text-slate-500 font-mono tabular-nums">
-            {repository.owner}/{repository.repo} · {repository.branch} ·{' '}
-            {repository.analyzedFiles.length} files analyzed
+
+          <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-[#52525B] tabular-nums">
+            <span>
+              {repository.owner}/{repository.repo} · {repository.branch}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowScannedFiles((prev) => !prev)}
+              className="px-3 py-1.5 border border-[#E5E7EB] rounded-[2px] text-[#0A0A0A] hover:border-[#0A0A0A] transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-[#2563EB]" />
+              <span>
+                {showScannedFiles
+                  ? 'Hide Scanned Files'
+                  : `Inspect ${repository.analyzedFiles.length} POC Files`}
+              </span>
+            </button>
           </div>
         </div>
 
-        <div className="glass-panel rounded-3xl divide-y divide-slate-200/75 overflow-hidden">
-          <div className="p-5 sm:p-6">
-            <p className="text-sm text-slate-700 leading-relaxed">
+        {showScannedFiles && (
+          <div className="mb-6 border border-[#EAEAEA] bg-[#FAFAFA] p-4">
+            <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#71717A] mb-3">
+              Scanned POC Files ({repository.analyzedFiles.length} of{' '}
+              {repository.totalTreeFiles} total)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {repository.analyzedFiles.map((file) => (
+                <button
+                  key={file.path}
+                  type="button"
+                  onClick={() => onInspectOriginalFile(file)}
+                  className="text-left px-3 py-2 bg-white border border-[#EAEAEA] hover:border-[#0A0A0A] rounded-[2px] text-xs font-mono text-[#0A0A0A] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="truncate">{file.path}</span>
+                  <span className="text-[11px] text-[#71717A] tabular-nums shrink-0">
+                    {(file.size / 1024).toFixed(1)}KB
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="border border-[#EAEAEA]">
+          <div className="p-5 sm:p-6 border-b border-[#EAEAEA]">
+            <p className="text-sm text-[#3F3F46] leading-relaxed max-w-4xl">
               {analysis.summary}
             </p>
-            <p className="mt-2 text-xs text-slate-500">
-              Detection evidence: {analysis.confidenceNote}
+            <p className="mt-2 text-xs text-[#71717A]">
+              Evidence: {analysis.confidenceNote}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/75">
-            <div className="p-4 sm:p-5">
-              <div className="text-xs text-slate-500 mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#EAEAEA]">
+            <div className="p-5">
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#71717A] mb-1.5">
                 Language &amp; Runtime
               </div>
-              <div className="text-sm font-bold text-slate-900">
+              <div className="text-sm font-semibold text-[#0A0A0A]">
                 {analysis.primaryLanguage}
               </div>
-              <div className="text-xs font-mono text-blue-600 mt-0.5 truncate">
+              <div className="text-xs font-mono text-[#2563EB] mt-0.5 truncate">
                 {analysis.runtime}
               </div>
             </div>
 
-            <div className="p-4 sm:p-5">
-              <div className="text-xs text-slate-500 mb-1">Frameworks</div>
-              <div className="text-sm font-bold text-slate-900 truncate">
+            <div className="p-5">
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#71717A] mb-1.5">
+                Frameworks
+              </div>
+              <div className="text-sm font-semibold text-[#0A0A0A] truncate">
                 {analysis.frameworks.slice(0, 3).join(', ') ||
                   'Standard Library'}
               </div>
-              <div className="text-xs font-mono text-violet-600 mt-0.5">
+              <div className="text-xs font-mono text-[#52525B] mt-0.5">
                 {analysis.packageManager}
               </div>
             </div>
 
-            <div className="p-4 sm:p-5">
-              <div className="text-xs text-slate-500 mb-1">
+            <div className="p-5">
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#71717A] mb-1.5">
                 Entry Point &amp; Port
               </div>
-              <div className="text-sm font-mono font-bold text-slate-900 truncate">
+              <div className="text-sm font-mono font-semibold text-[#0A0A0A] truncate">
                 {analysis.entryPoints[0] || 'Detected in root'}
               </div>
-              <div className="text-xs font-mono text-emerald-600 mt-0.5 tabular-nums">
+              <div className="text-xs font-mono text-[#059669] mt-0.5 tabular-nums">
                 Port {analysis.exposedPort}
               </div>
             </div>
 
-            <div className="p-4 sm:p-5">
-              <div className="text-xs text-slate-500 mb-1">
+            <div className="p-5">
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#71717A] mb-1.5">
                 Detected Env Keys
               </div>
-              <div className="text-sm font-mono font-bold text-slate-900 tabular-nums">
+              <div className="text-sm font-mono font-semibold text-[#0A0A0A] tabular-nums">
                 {analysis.envVarsDetected.length} variables
               </div>
-              <div className="text-xs font-mono text-rose-600 mt-0.5 truncate">
+              <div className="text-xs font-mono text-[#52525B] mt-0.5 truncate">
                 {analysis.envVarsDetected.slice(0, 2).join(', ') ||
                   'None hardcoded'}
               </div>
@@ -335,18 +356,18 @@ export function ClassifyProjectStage({
           </div>
 
           {analysis.pocGaps.length > 0 && (
-            <div className="p-5 sm:p-6 bg-amber-50/60">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 mb-2.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+            <div className="p-5 sm:p-6 bg-[#FAFAFA] border-t border-[#EAEAEA]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#0A0A0A] mb-3">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#D97706]" />
                 <span>POC Gaps Identified for Production Readiness</span>
               </div>
-              <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-xs text-slate-700">
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs text-[#3F3F46]">
                 {analysis.pocGaps.map((gap, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-2 leading-relaxed"
+                    className="flex items-start gap-2.5 leading-relaxed"
                   >
-                    <span className="text-amber-700 font-mono font-semibold tabular-nums shrink-0">
+                    <span className="font-mono font-medium text-[#71717A] tabular-nums shrink-0">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     <span>{gap}</span>
@@ -359,196 +380,182 @@ export function ClassifyProjectStage({
       </section>
 
       {/* Section 2: Specify / Confirm Project Type */}
-      <section aria-labelledby="project-type-heading">
-        <div className="mb-4">
-          <p className="text-xs font-semibold text-violet-600 mb-1">
-            Step 02 · Project Classification
-          </p>
+      <section
+        aria-labelledby="project-type-heading"
+        className="px-5 sm:px-10 lg:px-14 py-10 border-b border-[#EAEAEA]"
+      >
+        <div className="mb-5">
+          <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#71717A] mb-1">
+            Step 02 · Project Type
+          </div>
           <h2
             id="project-type-heading"
-            className="text-lg sm:text-xl font-bold text-slate-900"
+            className="font-editorial text-2xl sm:text-3xl font-normal text-[#0A0A0A]"
           >
-            Confirm your project type
+            Confirm your workload classification
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 border border-[#EAEAEA] divide-y md:divide-y-0 md:divide-x divide-[#EAEAEA]">
           {PROJECT_TYPES.map((item) => {
             const Icon = item.icon;
             const isSelected = selectedProjectType === item.type;
             const isAiRecommended = analysis.detectedProjectType === item.type;
 
             return (
-              <motion.button
+              <button
                 key={item.type}
                 type="button"
                 disabled={isGenerating}
-                whileHover={{ y: -2 }}
-                transition={{ duration: 0.14 }}
                 onClick={() => onChangeProjectType(item.type)}
-                style={
+                className={`text-left p-6 transition-colors cursor-pointer disabled:opacity-60 ${
                   isSelected
-                    ? {
-                        backgroundColor: item.softBg,
-                        borderColor: item.accent,
-                        boxShadow: `0 14px 30px -14px ${item.accent}40`,
-                      }
-                    : undefined
-                }
-                className={`text-left p-5 rounded-3xl border transition-all cursor-pointer disabled:opacity-60 glass-card ${
-                  isSelected
-                    ? ''
-                    : 'hover:bg-white/90 hover:border-slate-300'
+                    ? 'bg-[#0A0A0A] text-white'
+                    : 'bg-white text-[#0A0A0A] hover:bg-[#FAFAFA]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2.5">
                     <Icon
-                      className="w-4 h-4"
-                      style={{ color: item.accent }}
+                      className={`w-4 h-4 ${
+                        isSelected ? 'text-[#60A5FA]' : 'text-[#2563EB]'
+                      }`}
                     />
-                    <span className="text-base font-bold text-slate-900">
+                    <span className="font-editorial text-lg font-medium">
                       {item.type}
                     </span>
                   </div>
-                  {isSelected && (
-                    <Check
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: item.accent }}
-                    />
-                  )}
+                  {isSelected && <Check className="w-4 h-4 text-[#60A5FA]" />}
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p
+                  className={`text-xs leading-relaxed ${
+                    isSelected ? 'text-[#D4D4D8]' : 'text-[#52525B]'
+                  }`}
+                >
                   {item.description}
                 </p>
 
                 {isAiRecommended && (
-                  <div className="mt-3 text-[11px] font-semibold text-emerald-700">
+                  <div
+                    className={`mt-4 text-[11px] font-mono ${
+                      isSelected ? 'text-[#60A5FA]' : 'text-[#2563EB]'
+                    }`}
+                  >
                     Detected from repository code
                   </div>
                 )}
-              </motion.button>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* Section 3: Choose Cloud Platform */}
-      <section aria-labelledby="cloud-heading">
-        <div className="mb-4">
-          <p className="text-xs font-semibold text-rose-600 mb-1">
-            Step 03 · Target Infrastructure
-          </p>
+      {/* Section 3: Choose Target Cloud Platform */}
+      <section
+        aria-labelledby="cloud-heading"
+        className="bg-[#050507] text-white px-5 sm:px-10 lg:px-14 py-12 sm:py-16"
+      >
+        <div className="mb-7">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.1em] text-[#A1A1AA] mb-2">
+            <span className="w-2.5 h-1.5 bg-[#2563EB] inline-block" />
+            <span>Step 03 · Target Cloud Platform</span>
+          </div>
           <h2
             id="cloud-heading"
-            className="text-lg sm:text-xl font-bold text-slate-900"
+            className="font-editorial text-2xl sm:text-4xl font-normal text-white"
           >
-            Choose your cloud platform to generate production files &amp;
-            architecture
+            Select a cloud platform to generate production files
           </h2>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="mb-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 leading-relaxed"
+            className="mb-6 p-4 bg-[#2A0E12] border border-[#7F1D1D] text-xs text-[#FCA5A5] leading-relaxed"
           >
-            <strong className="font-semibold text-rose-900">
+            <strong className="font-semibold text-white">
               Generation error:{' '}
             </strong>
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border border-white/15">
           {CLOUD_PLATFORMS.map((cloud) => {
             const isHighlighted = cloud.id === 'Other' && showCustomCloud;
 
             return (
-              <motion.button
+              <button
                 key={cloud.id}
                 type="button"
                 disabled={isGenerating}
-                whileHover={{ y: -2 }}
-                transition={{ duration: 0.14 }}
                 onClick={() => handleCloudCardClick(cloud.id)}
-                style={{
-                  backgroundColor: cloud.softBg,
-                  borderColor: isHighlighted
-                    ? cloud.accent
-                    : 'rgba(255, 255, 255, 0.92)',
-                }}
-                className="group text-left p-5 min-h-[132px] rounded-3xl border shadow-sm hover:shadow-md transition-all cursor-pointer disabled:opacity-60 backdrop-blur-md"
+                className={`group text-left p-6 border-b border-r border-white/15 transition-colors cursor-pointer disabled:opacity-60 ${
+                  isHighlighted
+                    ? 'bg-white/[0.08]'
+                    : 'bg-transparent hover:bg-white/[0.05]'
+                }`}
               >
-                <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2.5">
                     {cloud.id === 'Other' ? (
-                      <Terminal
-                        className="w-4 h-4"
-                        style={{ color: cloud.accent }}
-                      />
+                      <Terminal className="w-4 h-4 text-[#3B82F6]" />
                     ) : (
-                      <Cloud
-                        className="w-4 h-4"
-                        style={{ color: cloud.accent }}
-                      />
+                      <Cloud className="w-4 h-4 text-[#3B82F6]" />
                     )}
-                    <span className="text-base font-bold text-slate-900">
+                    <span className="font-editorial text-xl font-normal text-white">
                       {cloud.name}
                     </span>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition-all" />
+                  <ArrowRight className="w-4 h-4 text-[#71717A] group-hover:text-white group-hover:translate-x-0.5 transition-all" />
                 </div>
 
-                <div className="text-xs font-mono font-medium text-slate-800 mb-1.5">
+                <div className="text-xs font-mono text-[#60A5FA] mb-1.5">
                   {cloud.subtitle}
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-[#A1A1AA] leading-relaxed">
                   {cloud.runtimeHint}
                 </p>
-              </motion.button>
+              </button>
             );
           })}
         </div>
 
         {showCustomCloud && !isGenerating && (
-          <motion.form
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
+          <form
             onSubmit={handleCustomSubmit}
-            className="mt-4 p-5 rounded-3xl glass-panel border-violet-300 flex flex-col sm:flex-row items-stretch sm:items-end gap-4"
+            className="mt-6 p-6 border border-white/20 bg-white/[0.04] flex flex-col sm:flex-row items-stretch sm:items-end gap-4"
           >
             <div className="flex-1">
               <label
                 htmlFor="custom-cloud-input"
-                className="block text-xs font-semibold text-slate-800 mb-1.5"
+                className="block text-[11px] font-mono uppercase tracking-[0.08em] text-[#A1A1AA] mb-2"
               >
-                Specify Target Cloud or Hosting Platform
+                Specify Custom Cloud or Hosting Platform
               </label>
               <div className="relative">
-                <Server className="w-4 h-4 text-violet-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Server className="w-4 h-4 text-[#3B82F6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="custom-cloud-input"
                   type="text"
                   value={customCloudName}
                   onChange={(e) => setCustomCloudName(e.target.value)}
                   placeholder="e.g., DigitalOcean App Platform, Fly.io, Cloudflare, Self-Hosted Kubernetes"
-                  className="w-full pl-9 pr-3 py-2.5 bg-white/90 border border-slate-200 rounded-2xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
+                  className="w-full pl-9 pr-3 py-2.5 bg-[#0A0A0C] border border-white/20 rounded-[2px] text-sm text-white placeholder-[#71717A] focus:outline-none focus:border-[#3B82F6]"
                 />
               </div>
             </div>
             <button
               type="submit"
-              className="px-5 py-2.5 min-h-[44px] bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-white text-sm font-semibold rounded-2xl hover:brightness-105 transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-violet-500/20"
+              className="px-5 py-3 bg-[#2563EB] text-white text-[11px] font-mono font-medium uppercase tracking-[0.08em] rounded-[2px] hover:bg-[#1D4ED8] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>Generate Production Package</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>Generate Bundle</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
-          </motion.form>
+          </form>
         )}
       </section>
-    </motion.div>
+    </div>
   );
 }
